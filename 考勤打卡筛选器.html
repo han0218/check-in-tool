@@ -435,7 +435,7 @@ body {
       <span id="absentCount" style="color:var(--warning)"></span>
     </div>
     <div class="collapsible-body" id="absentBody"></div>
-    <div class="no-results" id="noAbsent">该筛选条件下暂缺勤人员</div>
+    <div class="no-results" id="noAbsent">该筛选条件下暂无缺勤人员</div>
 
   </div>
 
@@ -519,7 +519,13 @@ function findColIdx(headers, candidates) {
   for (var i = 0; i < headers.length; i++) {
     var h = (headers[i] || '').toString().trim();
     for (var j = 0; j < candidates.length; j++) {
-      if (h.indexOf(candidates[j]) !== -1) return i;
+      var c = candidates[j];
+      if (h === c) return i; // 精确匹配优先
+      var pos = h.indexOf(c);
+      if (pos === -1) continue;
+      // 确保匹配后不紧跟数字，避免"上班1"误匹配"上班10"
+      var nextChar = h.charAt(pos + c.length);
+      if (!nextChar || !/\d/.test(nextChar)) return i;
     }
   }
   return -1;
@@ -622,8 +628,8 @@ function parseFile(file) {
               outPresent: idxCO3 >= 0 ? isClockPresent(row[idxCO3]) : true
             }
           ],
-          lateMinutes: parseFloat(row[idxLate >= 0 ? idxLate : 0]) || 0,
-          earlyMinutes: parseFloat(row[idxEarly >= 0 ? idxEarly : 0]) || 0
+          lateMinutes: idxLate >= 0 ? (parseFloat(row[idxLate]) || 0) : 0,
+          earlyMinutes: idxEarly >= 0 ? (parseFloat(row[idxEarly]) || 0) : 0
         };
 
         if (!dateStr && person.date) dateStr = person.date;
@@ -818,18 +824,20 @@ function renderPersonLists() {
 }
 
 function renderFullList(fullList) {
+  var body = document.getElementById('fullBody');
+  var wasHidden = body.classList.contains('hidden');
   document.getElementById('fullCount').textContent = '(' + fullList.length + '人)';
 
   if (fullList.length === 0) {
-    document.getElementById('fullBody').innerHTML = '';
-    document.getElementById('fullBody').classList.add('hidden');
+    body.innerHTML = '';
+    body.classList.add('hidden');
     document.getElementById('noFull').classList.add('active');
   } else {
     document.getElementById('noFull').classList.remove('active');
     var html = '<div class="person-list">';
     for (var i = 0; i < fullList.length; i++) {
       var p = fullList[i].person;
-      var initial = p.name.charAt(0);
+      var initial = escapeHtml(p.name.charAt(0));
       html += '<div class="person-card full-attendance">' +
         '<div class="person-avatar">' + initial + '</div>' +
         '<div class="person-detail">' +
@@ -839,17 +847,19 @@ function renderFullList(fullList) {
       '</div>';
     }
     html += '</div>';
-    document.getElementById('fullBody').innerHTML = html;
-    document.getElementById('fullBody').classList.remove('hidden');
+    body.innerHTML = html;
+    if (!wasHidden) { body.classList.remove('hidden'); }
   }
 }
 
 function renderAbsentList(absentList) {
+  var body = document.getElementById('absentBody');
+  var wasHidden = body.classList.contains('hidden');
   document.getElementById('absentCount').textContent = '(' + absentList.length + '人)';
 
   if (absentList.length === 0) {
-    document.getElementById('absentBody').innerHTML = '';
-    document.getElementById('absentBody').classList.add('hidden');
+    body.innerHTML = '';
+    body.classList.add('hidden');
     document.getElementById('noAbsent').classList.add('active');
   } else {
     document.getElementById('noAbsent').classList.remove('active');
@@ -858,14 +868,12 @@ function renderAbsentList(absentList) {
       var entry = absentList[i];
       var p = entry.person;
       var r = entry.result;
-      var initial = p.name.charAt(0);
+      var initial = escapeHtml(p.name.charAt(0));
 
       var tagsHtml = '';
-      // 缺卡标签
       for (var j = 0; j < r.missingChecks.length; j++) {
-        tagsHtml += '<span class="missing-tag">' + r.missingChecks[j].label + '</span>';
+        tagsHtml += '<span class="missing-tag">' + escapeHtml(r.missingChecks[j].label) + '</span>';
       }
-      // 迟到/早退标签
       if (r.lateMinutes > 0) {
         tagsHtml += '<span class="missing-tag late-early">迟到 ' + r.lateMinutes + ' 分钟</span>';
       }
@@ -883,8 +891,8 @@ function renderAbsentList(absentList) {
       '</div>';
     }
     html += '</div>';
-    document.getElementById('absentBody').innerHTML = html;
-    document.getElementById('absentBody').classList.remove('hidden');
+    body.innerHTML = html;
+    if (!wasHidden) { body.classList.remove('hidden'); }
   }
 }
 
@@ -906,7 +914,9 @@ function clearFile(e) {
   state.people = [];
   state.fileName = '';
   state.dateStr = '';
+  for (var i = 0; i < 6; i++) { state.ignoredClocks[i] = false; }
   document.getElementById('fileInput').value = '';
+  hideError();
   renderAll();
 }
 
