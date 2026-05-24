@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>考勤打卡筛选器</title>
+<style>
+:root {
+  --primary: #1a73e8;
+  --success: #0d904f;
+  --warning: #e37400;
+  --danger: #d93025;
+  --bg: #f5f5f5;
+  --card: #ffffff;
+  --text: #202124;
+  --text-secondary: #5f6368;
+  --divider: #e8eaed;
+  --toggle-off: #dadce0;
+  --radius-card: 12px;
+  --radius-btn: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  padding: 20px 0 8px;
+}
+.header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+.header .date-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 14px;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Upload Zone */
+.upload-zone {
+  background: var(--card);
+  border: 2px dashed #c4c7cc;
+  border-radius: var(--radius-card);
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 12px;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--primary);
+  background: #f0f6ff;
+}
+.upload-zone.has-file {
+  border-style: solid;
+  border-color: var(--success);
+  background: #f6fdf9;
+}
+.upload-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+  display: block;
+}
+.upload-text {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 500;
+}
+.upload-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.file-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.file-name {
+  font-size: 14px;
+  color: var(--success);
+  font-weight: 500;
+  word-break: break-all;
+}
+.file-clear {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+  border-radius: 50%;
+}
+.file-clear:hover { color: var(--danger); }
+
+/* Loading */
+.loading {
+  display: none;
+  text-align: center;
+  padding: 20px;
+}
+.loading.active { display: block; }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--divider);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 8px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Section title */
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.section-title .arrow {
+  font-size: 11px;
+  transition: transform 0.25s;
+  display: inline-block;
+}
+.section-title.collapsed .arrow { transform: rotate(-90deg); }
+
+/* Filter Settings */
+.filter-card {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.filter-label {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+.filter-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 400;
+  margin-bottom: 10px;
+}
+.period-list { display: flex; flex-direction: column; gap: 8px; }
+.period-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+.period-info { flex: 1; min-width: 0; }
+.period-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+.period-range {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 1px;
+}
+
+/* iOS Toggle Switch */
+.toggle {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+.toggle input { display: none; }
+.toggle-slider {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--toggle-off);
+  border-radius: 28px;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.toggle-slider:before {
+  content: "";
+  position: absolute;
+  height: 24px; width: 24px;
+  left: 2px; bottom: 2px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.25s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.toggle input:checked + .toggle-slider { background: var(--success); }
+.toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+/* Summary Cards */
+.summary-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.summary-card {
+  flex: 1;
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 14px 10px;
+  text-align: center;
+  min-width: 0;
+}
+.summary-card .count {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.summary-card .count-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.summary-card.total .count { color: var(--primary); }
+.summary-card.full .count { color: var(--success); }
+.summary-card.absent .count { color: var(--warning); }
+
+/* Person Cards */
+.person-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.person-card {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.person-card.full-attendance { border-left: 4px solid var(--success); }
+.person-card.absent-attendance { border-left: 4px solid var(--warning); }
+
+.person-avatar {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: #fff;
+}
+.person-card.full-attendance .person-avatar { background: var(--success); }
+.person-card.absent-attendance .person-avatar { background: var(--warning); }
+
+.person-detail { flex: 1; min-width: 0; }
+.person-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.person-dept {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 1px;
+}
+.missing-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.missing-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  background: #fce8e6;
+  color: var(--danger);
+}
+.missing-tag.late-early {
+  background: #fef7e0;
+  color: var(--warning);
+}
+.missing-summary {
+  font-size: 13px;
+  color: var(--danger);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+/* Collapsible content */
+.collapsible-body { overflow: hidden; transition: max-height 0.3s ease; }
+.collapsible-body.hidden { max-height: 0 !important; }
+
+/* Error */
+.error-banner {
+  background: #fce8e6;
+  color: var(--danger);
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  margin-bottom: 12px;
+  display: none;
+}
+.error-banner.active { display: block; }
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  display: none;
+}
+.empty-state.active { display: block; }
+.empty-icon { font-size: 48px; display: block; margin-bottom: 12px; }
+.empty-text { font-size: 16px; color: var(--text-secondary); }
+.empty-hint { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
+
+/* No results */
+.no-results {
+  display: none;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.no-results.active { display: block; }
+
+/* WeChat dark mode hint */
+@media (prefers-color-scheme: dark) {
+  /* Keep light theme for simplicity, WeChat may override */
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>考勤打卡筛选器</h1>
+    <div class="date-badge" id="dateBadge" style="display:none"></div>
+  </div>
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="uploadZone">
+    <span class="upload-icon" id="uploadIcon">📁</span>
+    <div class="upload-text" id="uploadText">点击上传 Excel 文件</div>
+    <div class="upload-hint">支持 .xlsx / .xls 格式</div>
+    <div class="file-info" id="fileInfo" style="display:none"></div>
+  </div>
+  <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div style="color:var(--text-secondary);font-size:14px">正在解析文件...</div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state active" id="emptyState">
+    <span class="empty-icon">📊</span>
+    <div class="empty-text">上传打卡表格开始筛选</div>
+    <div class="empty-hint">自动识别全勤/缺勤人员及缺卡时间点</div>
+  </div>
+
+  <!-- Results (hidden initially) -->
+  <div id="results" style="display:none">
+
+    <!-- Filter Settings -->
+    <div class="filter-card" id="filterCard">
+      <div class="filter-label">筛选设置</div>
+      <div class="filter-hint">关闭开关 = 忽略该打卡点，该点缺卡不影响"全勤"判定</div>
+      <div class="period-list" id="periodList"></div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-row" id="summaryRow"></div>
+
+    <!-- Full Attendance Section -->
+    <div class="section-title" id="fullTitle" onclick="toggleSection('fullBody','fullArrow')">
+      <span class="arrow" id="fullArrow">▼</span>
+      <span>全勤人员</span>
+      <span id="fullCount" style="color:var(--success)"></span>
+    </div>
+    <div class="collapsible-body" id="fullBody"></div>
+    <div class="no-results" id="noFull">该筛选条件下暂无全勤人员</div>
+
+    <!-- Absent Section -->
+    <div class="section-title" id="absentTitle" onclick="toggleSection('absentBody','absentArrow')" style="margin-top:4px">
+      <span class="arrow" id="absentArrow">▼</span>
+      <span>缺勤人员</span>
+      <span id="absentCount" style="color:var(--warning)"></span>
+    </div>
+    <div class="collapsible-body" id="absentBody"></div>
+    <div class="no-results" id="noAbsent">该筛选条件下暂缺勤人员</div>
+
+  </div>
+
+</div>
+
+<script>
+// ====== State ======
+var state = {
+  people: [],
+  fileName: '',
+  dateStr: '',
+  ignoredClocks: {},
+  loading: false
+};
+
+// 初始默认不忽略任何打卡点 (0-5: 上班1,下班1,上班2,下班2,上班3,下班3)
+for (var i = 0; i < 6; i++) {
+  state.ignoredClocks[i] = false;
+}
+
+// ====== Clock Labels ======
+var CLOCK_LABELS = [
+  { name: '上班1', type: 'in', periodIdx: 0 },
+  { name: '下班1', type: 'out', periodIdx: 0 },
+  { name: '上班2', type: 'in', periodIdx: 1 },
+  { name: '下班2', type: 'out', periodIdx: 1 },
+  { name: '上班3', type: 'in', periodIdx: 2 },
+  { name: '下班3', type: 'out', periodIdx: 2 }
+];
+
+// 列名前缀匹配映射
+var COL_MAP = {
+  name: ['姓名'],
+  dept: ['部门'],
+  date: ['日期'],
+  clockIn:  ['上班1打卡时间', '上班1打卡', '上班1'],
+  clockOut: ['下班1打卡时间', '下班1打卡', '下班1'],
+  clockIn2:  ['上班2打卡时间', '上班2打卡', '上班2'],
+  clockOut2: ['下班2打卡时间', '下班2打卡', '下班2'],
+  clockIn3:  ['上班3打卡时间', '上班3打卡', '上班3'],
+  clockOut3: ['下班3打卡时间', '下班3打卡', '下班3'],
+  lateMin: ['迟到时长', '迟到时长(分钟)', '迟到'],
+  earlyMin: ['早退时长', '早退时长(分钟)', '早退']
+};
+
+// ====== SheetJS Loader ======
+var XLSX_LOADED = false;
+
+function loadXLSX(callback) {
+  if (typeof XLSX !== 'undefined') {
+    XLSX_LOADED = true;
+    callback();
+    return;
+  }
+  var urls = [
+    'https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.20.1/dist/xlsx.full.min.js'
+  ];
+  tryLoad(0);
+
+  function tryLoad(idx) {
+    if (idx >= urls.length) {
+      showError('无法加载 Excel 解析库，请检查网络连接后刷新页面重试。');
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = urls[idx];
+    script.onload = function() {
+      XLSX_LOADED = true;
+      callback();
+    };
+    script.onerror = function() {
+      tryLoad(idx + 1);
+    };
+    document.head.appendChild(script);
+  }
+}
+
+// ====== Helper: find column index by possible names ======
+function findColIdx(headers, candidates) {
+  for (var i = 0; i < headers.length; i++) {
+    var h = (headers[i] || '').toString().trim();
+    for (var j = 0; j < candidates.length; j++) {
+      if (h.indexOf(candidates[j]) !== -1) return i;
+    }
+  }
+  return -1;
+}
+
+// ====== Parser ======
+function isClockPresent(val) {
+  if (val === undefined || val === null) return false;
+  var s = val.toString().trim();
+  return s !== '-' && s !== '' && s !== '--' && s !== '——';
+}
+
+function parseFile(file) {
+  state.loading = true;
+  showLoading(true);
+  hideError();
+
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data = new Uint8Array(e.target.result);
+      var wb = XLSX.read(data, { type: 'array' });
+      var sheetName = wb.SheetNames[0];
+      var sheet = wb.Sheets[sheetName];
+      var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      if (!rows || rows.length < 3) {
+        showError('表格数据不足，请检查文件内容。');
+        state.loading = false;
+        showLoading(false);
+        return;
+      }
+
+      // 第2行（index 1）是列标题
+      var headers = rows[1];
+      var idxName    = findColIdx(headers, COL_MAP.name);
+      var idxDept    = findColIdx(headers, COL_MAP.dept);
+      var idxDate    = findColIdx(headers, COL_MAP.date);
+      var idxCI1     = findColIdx(headers, COL_MAP.clockIn);
+      var idxCO1     = findColIdx(headers, COL_MAP.clockOut);
+      var idxCI2     = findColIdx(headers, COL_MAP.clockIn2);
+      var idxCO2     = findColIdx(headers, COL_MAP.clockOut2);
+      var idxCI3     = findColIdx(headers, COL_MAP.clockIn3);
+      var idxCO3     = findColIdx(headers, COL_MAP.clockOut3);
+      var idxLate    = findColIdx(headers, COL_MAP.lateMin);
+      var idxEarly   = findColIdx(headers, COL_MAP.earlyMin);
+
+      if (idxName === -1) {
+        showError('未找到"姓名"列，请检查表格格式。');
+        state.loading = false;
+        showLoading(false);
+        return;
+      }
+
+      var clockCols = [idxCI1, idxCO1, idxCI2, idxCO2, idxCI3, idxCO3];
+      var allClockColsMissing = true;
+      for (var c = 0; c < clockCols.length; c++) {
+        if (clockCols[c] !== -1) { allClockColsMissing = false; break; }
+      }
+      if (allClockColsMissing) {
+        showError('未找到打卡时间列，请检查表格格式。');
+        state.loading = false;
+        showLoading(false);
+        return;
+      }
+
+      var people = [];
+      var dateStr = '';
+
+      // 从第3行（index 2）开始解析数据
+      for (var r = 2; r < rows.length; r++) {
+        var row = rows[r];
+        var name = (row[idxName] || '').toString().trim();
+        if (!name) continue; // 跳过空行
+
+        var person = {
+          name: name,
+          dept: idxDept >= 0 ? (row[idxDept] || '').toString().trim() : '',
+          date: idxDate >= 0 ? (row[idxDate] || '').toString().trim() : '',
+          periods: [
+            {
+              label: '时段一',
+              in: idxCI1 >= 0 ? (row[idxCI1] || '').toString().trim() : '',
+              out: idxCO1 >= 0 ? (row[idxCO1] || '').toString().trim() : '',
+              inPresent: idxCI1 >= 0 ? isClockPresent(row[idxCI1]) : true,
+              outPresent: idxCO1 >= 0 ? isClockPresent(row[idxCO1]) : true
+            },
+            {
+              label: '时段二',
+              in: idxCI2 >= 0 ? (row[idxCI2] || '').toString().trim() : '',
+              out: idxCO2 >= 0 ? (row[idxCO2] || '').toString().trim() : '',
+              inPresent: idxCI2 >= 0 ? isClockPresent(row[idxCI2]) : true,
+              outPresent: idxCO2 >= 0 ? isClockPresent(row[idxCO2]) : true
+            },
+            {
+              label: '时段三',
+              in: idxCI3 >= 0 ? (row[idxCI3] || '').toString().trim() : '',
+              out: idxCO3 >= 0 ? (row[idxCO3] || '').toString().trim() : '',
+              inPresent: idxCI3 >= 0 ? isClockPresent(row[idxCI3]) : true,
+              outPresent: idxCO3 >= 0 ? isClockPresent(row[idxCO3]) : true
+            }
+          ],
+          lateMinutes: parseFloat(row[idxLate >= 0 ? idxLate : 0]) || 0,
+          earlyMinutes: parseFloat(row[idxEarly >= 0 ? idxEarly : 0]) || 0
+        };
+
+        if (!dateStr && person.date) dateStr = person.date;
+        people.push(person);
+      }
+
+      if (people.length === 0) {
+        showError('未解析到任何人员数据，请检查表格内容。');
+        state.loading = false;
+        showLoading(false);
+        return;
+      }
+
+      state.people = people;
+      state.fileName = file.name;
+      state.dateStr = formatDate(dateStr);
+      state.loading = false;
+      showLoading(false);
+      renderAll();
+
+    } catch (err) {
+      state.loading = false;
+      showLoading(false);
+      showError('解析文件时出错：' + (err.message || '未知错误'));
+    }
+  };
+
+  reader.onerror = function() {
+    state.loading = false;
+    showLoading(false);
+    showError('读取文件失败，请重试。');
+  };
+
+  reader.readAsArrayBuffer(file);
+}
+
+function formatDate(ymd) {
+  if (!ymd || ymd.length < 8) return ymd;
+  var y = ymd.substring(0, 4);
+  var m = parseInt(ymd.substring(4, 6), 10);
+  var d = parseInt(ymd.substring(6, 8), 10);
+  return y + '年' + m + '月' + d + '日';
+}
+
+// ====== Attendance Engine ======
+function checkAttendance(person, ignoredClocks) {
+  var missingChecks = [];
+
+  for (var i = 0; i < 6; i++) {
+    if (ignoredClocks[i]) continue; // 跳过被忽略的打卡点
+
+    var cl = CLOCK_LABELS[i];
+    var p = person.periods[cl.periodIdx];
+    var present = cl.type === 'in' ? p.inPresent : p.outPresent;
+    if (!present) {
+      missingChecks.push({ clockIdx: i, label: cl.name + '缺卡' });
+    }
+  }
+
+  var lateMin = person.lateMinutes;
+  var earlyMin = person.earlyMinutes;
+  var hasLateOrEarly = (lateMin > 0 || earlyMin > 0);
+  var hasAllClocks = (missingChecks.length === 0);
+  var isFullAttendance = hasAllClocks && !hasLateOrEarly;
+
+  return {
+    isFullAttendance: isFullAttendance,
+    missingChecks: missingChecks,
+    lateMinutes: lateMin,
+    earlyMinutes: earlyMin,
+    hasLateOrEarly: hasLateOrEarly
+  };
+}
+
+function classifyPeople() {
+  var fullAttendance = [];
+  var absent = [];
+
+  for (var i = 0; i < state.people.length; i++) {
+    var person = state.people[i];
+    var result = checkAttendance(person, state.ignoredClocks);
+    if (result.isFullAttendance) {
+      fullAttendance.push({ person: person, result: result });
+    } else {
+      absent.push({ person: person, result: result });
+    }
+  }
+
+  // 缺勤按缺卡次数升序排列
+  absent.sort(function(a, b) {
+    var totalA = a.result.missingChecks.length + (a.result.hasLateOrEarly ? 1 : 0);
+    var totalB = b.result.missingChecks.length + (b.result.hasLateOrEarly ? 1 : 0);
+    if (totalA !== totalB) return totalA - totalB;
+    return a.person.name.localeCompare(b.person.name, 'zh');
+  });
+
+  return { fullAttendance: fullAttendance, absent: absent };
+}
+
+// ====== UI Render ======
+function renderAll() {
+  var hasData = state.people.length > 0;
+
+  // Empty state
+  document.getElementById('emptyState').classList.toggle('active', !hasData);
+  document.getElementById('results').style.display = hasData ? 'block' : 'none';
+
+  if (!hasData) {
+    document.getElementById('dateBadge').style.display = 'none';
+    updateUploadZone();
+    return;
+  }
+
+  // Date badge
+  var badge = document.getElementById('dateBadge');
+  if (state.dateStr) {
+    badge.textContent = '数据日期：' + state.dateStr;
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  updateUploadZone();
+  renderFilterSettings();
+  renderSummary();
+  renderPersonLists();
+}
+
+function updateUploadZone() {
+  var zone = document.getElementById('uploadZone');
+  var icon = document.getElementById('uploadIcon');
+  var text = document.getElementById('uploadText');
+  var fileInfo = document.getElementById('fileInfo');
+
+  if (state.fileName) {
+    zone.classList.add('has-file');
+    icon.textContent = '✅';
+    text.textContent = '点击更换文件';
+    fileInfo.style.display = 'flex';
+    fileInfo.innerHTML = '<span class="file-name">' + escapeHtml(state.fileName) + '</span>' +
+      '<button class="file-clear" onclick="clearFile(event)" title="清除">✕</button>';
+  } else {
+    zone.classList.remove('has-file');
+    icon.textContent = '📁';
+    text.textContent = '点击上传 Excel 文件';
+    fileInfo.style.display = 'none';
+  }
+}
+
+function renderFilterSettings() {
+  var html = '';
+  for (var i = 0; i < 6; i++) {
+    var checked = !state.ignoredClocks[i];
+    html += '<div class="period-row">' +
+      '<div class="period-info">' +
+        '<div class="period-name">' + CLOCK_LABELS[i].name + '</div>' +
+      '</div>' +
+      '<label class="toggle">' +
+        '<input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="toggleClock(' + i + ', this.checked)">' +
+        '<span class="toggle-slider"></span>' +
+      '</label>' +
+    '</div>';
+  }
+  document.getElementById('periodList').innerHTML = html;
+}
+
+function renderSummary() {
+  var classified = classifyPeople();
+  var total = state.people.length;
+  var full = classified.fullAttendance.length;
+  var absent = classified.absent.length;
+
+  document.getElementById('summaryRow').innerHTML =
+    '<div class="summary-card total">' +
+      '<div class="count">' + total + '</div>' +
+      '<div class="count-label">总人数</div>' +
+    '</div>' +
+    '<div class="summary-card full">' +
+      '<div class="count">' + full + '</div>' +
+      '<div class="count-label">全勤</div>' +
+    '</div>' +
+    '<div class="summary-card absent">' +
+      '<div class="count">' + absent + '</div>' +
+      '<div class="count-label">缺勤</div>' +
+    '</div>';
+}
+
+function renderPersonLists() {
+  var classified = classifyPeople();
+  renderFullList(classified.fullAttendance);
+  renderAbsentList(classified.absent);
+}
+
+function renderFullList(fullList) {
+  document.getElementById('fullCount').textContent = '(' + fullList.length + '人)';
+
+  if (fullList.length === 0) {
+    document.getElementById('fullBody').innerHTML = '';
+    document.getElementById('fullBody').classList.add('hidden');
+    document.getElementById('noFull').classList.add('active');
+  } else {
+    document.getElementById('noFull').classList.remove('active');
+    var html = '<div class="person-list">';
+    for (var i = 0; i < fullList.length; i++) {
+      var p = fullList[i].person;
+      var initial = p.name.charAt(0);
+      html += '<div class="person-card full-attendance">' +
+        '<div class="person-avatar">' + initial + '</div>' +
+        '<div class="person-detail">' +
+          '<div class="person-name">' + escapeHtml(p.name) + '</div>' +
+          '<div class="person-dept">' + escapeHtml(p.dept) + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    html += '</div>';
+    document.getElementById('fullBody').innerHTML = html;
+    document.getElementById('fullBody').classList.remove('hidden');
+  }
+}
+
+function renderAbsentList(absentList) {
+  document.getElementById('absentCount').textContent = '(' + absentList.length + '人)';
+
+  if (absentList.length === 0) {
+    document.getElementById('absentBody').innerHTML = '';
+    document.getElementById('absentBody').classList.add('hidden');
+    document.getElementById('noAbsent').classList.add('active');
+  } else {
+    document.getElementById('noAbsent').classList.remove('active');
+    var html = '<div class="person-list">';
+    for (var i = 0; i < absentList.length; i++) {
+      var entry = absentList[i];
+      var p = entry.person;
+      var r = entry.result;
+      var initial = p.name.charAt(0);
+
+      var tagsHtml = '';
+      // 缺卡标签
+      for (var j = 0; j < r.missingChecks.length; j++) {
+        tagsHtml += '<span class="missing-tag">' + r.missingChecks[j].label + '</span>';
+      }
+      // 迟到/早退标签
+      if (r.lateMinutes > 0) {
+        tagsHtml += '<span class="missing-tag late-early">迟到 ' + r.lateMinutes + ' 分钟</span>';
+      }
+      if (r.earlyMinutes > 0) {
+        tagsHtml += '<span class="missing-tag late-early">早退 ' + r.earlyMinutes + ' 分钟</span>';
+      }
+
+      html += '<div class="person-card absent-attendance">' +
+        '<div class="person-avatar">' + initial + '</div>' +
+        '<div class="person-detail">' +
+          '<div class="person-name">' + escapeHtml(p.name) + '</div>' +
+          '<div class="person-dept">' + escapeHtml(p.dept) + '</div>' +
+          '<div class="missing-tags">' + tagsHtml + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    html += '</div>';
+    document.getElementById('absentBody').innerHTML = html;
+    document.getElementById('absentBody').classList.remove('hidden');
+  }
+}
+
+// ====== Actions ======
+function toggleClock(idx, checked) {
+  state.ignoredClocks[idx] = !checked; // checked=true 表示不忽略
+  renderAll();
+}
+
+function toggleSection(bodyId, arrowId) {
+  var body = document.getElementById(bodyId);
+  var title = body.previousElementSibling;
+  body.classList.toggle('hidden');
+  title.classList.toggle('collapsed');
+}
+
+function clearFile(e) {
+  e.stopPropagation();
+  state.people = [];
+  state.fileName = '';
+  state.dateStr = '';
+  document.getElementById('fileInput').value = '';
+  renderAll();
+}
+
+function showLoading(show) {
+  document.getElementById('loading').classList.toggle('active', show);
+}
+
+function showError(msg) {
+  var el = document.getElementById('errorBanner');
+  el.textContent = msg;
+  el.classList.add('active');
+}
+
+function hideError() {
+  document.getElementById('errorBanner').classList.remove('active');
+}
+
+function escapeHtml(str) {
+  var div = document.createElement('div');
+  div.appendChild(document.createTextNode(str));
+  return div.innerHTML;
+}
+
+// ====== Event Binding ======
+document.addEventListener('DOMContentLoaded', function() {
+  var uploadZone = document.getElementById('uploadZone');
+  var fileInput = document.getElementById('fileInput');
+
+  // 点击上传区域
+  uploadZone.addEventListener('click', function() {
+    if (state.loading) return;
+    fileInput.click();
+  });
+
+  // 文件选择
+  fileInput.addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+
+    var ext = file.name.split('.').pop().toLowerCase();
+    if (ext !== 'xlsx' && ext !== 'xls') {
+      showError('请上传 .xlsx 或 .xls 格式的 Excel 文件。');
+      return;
+    }
+
+    loadXLSX(function() {
+      parseFile(file);
+    });
+  });
+
+  // 拖拽上传（桌面端渐进增强）
+  uploadZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    uploadZone.classList.add('dragover');
+  });
+  uploadZone.addEventListener('dragleave', function() {
+    uploadZone.classList.remove('dragover');
+  });
+  uploadZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    if (state.loading) return;
+    var file = e.dataTransfer.files[0];
+    if (!file) return;
+    var ext = file.name.split('.').pop().toLowerCase();
+    if (ext !== 'xlsx' && ext !== 'xls') {
+      showError('请上传 .xlsx 或 .xls 格式的 Excel 文件。');
+      return;
+    }
+    loadXLSX(function() {
+      parseFile(file);
+    });
+  });
+});
+</script>
+
+</body>
+</html>
